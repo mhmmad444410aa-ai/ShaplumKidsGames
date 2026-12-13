@@ -39,6 +39,7 @@ jobs:
           grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' build/certificate.txt
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 build/ShaplumKidsGames-1.7.0-Release-Signed.apk
           ! grep -E 'android.permission.(ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)|com.google.android.gms.permission.AD_ID' build/permissions.txt
+          python3 -c 'from pathlib import Path; b=Path("build/badging.txt").read_text(); p=Path("build/permissions.txt").read_text(); assert "application-debuggable" not in b; assert all(x not in p for x in ["android.permission.QUERY_ALL_PACKAGES","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","com.google.android.gms.permission.AD_ID"])'
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" build/apksigner.jar
       - name: Prepare actual UI capture checks
         shell: bash
@@ -81,7 +82,11 @@ jobs:
               adb("shell","am","force-stop",pkg)
               adb("shell","am","start","-W","-n",pkg+"/.MainActivity")
               time.sleep(3)
-              tree=ui("home-check")
+              tree=snap("home-check")
+              if any(n.get("text","")=="Choose your language" for n in tree.iter("node")):
+                  tap_text("English (UK)")
+                  tap_text("Continue")
+                  tree=snap("home-check")
               assert any("Shaplum" in n.get("text","") for n in tree.iter("node")), "Home branding missing"
               return tree
           adb("shell","wm","size","1080x1920")
