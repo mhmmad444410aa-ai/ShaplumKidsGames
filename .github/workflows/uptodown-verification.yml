@@ -1,11 +1,12 @@
-name: Verify Shaplum 1.7.0 for Uptodown
+name: Verify Shaplum 1.7.1 for Uptodown
 on:
   push:
     branches: [codex/uptodown-shaplum-20261213]
     paths: [.github/workflows/uptodown-verification.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,18 +27,28 @@ jobs:
           set -euo pipefail
           sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
           mkdir -p build
-          curl -fL --retry 3 'https://github.com/mhmmad444410aa-ai/ShaplumKidsGames/releases/download/shaplum-1.7.0-release/ShaplumKidsGames-1.7.0-Release-Signed.apk' -o build/ShaplumKidsGames-1.7.0-Release-Signed.apk
-          echo 'ac30a84efa4f954d368c20d00980759a8ef59e66c8d2fd569989f86556271aec  build/ShaplumKidsGames-1.7.0-Release-Signed.apk' | sha256sum -c -
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs build/ShaplumKidsGames-1.7.0-Release-Signed.apk | tee build/certificate.txt
+          GH_TOKEN="${{ github.token }}" GH_REPO="${{ github.repository }}" gh run download 49066878538 --name ShaplumKidsGames-1.7.1-Unsigned-Release --dir unsigned
+          python3 - <<'PY'
+          import base64,gzip,json,hashlib
+          from pathlib import Path
+          p=json.loads(gzip.decompress(base64.b64decode(Path("release/shaplum-171-signed-delta.b64").read_text())))
+          a=next(Path("unsigned").rglob("app-release-unsigned.apk")).read_bytes()
+          assert hashlib.sha256(a).hexdigest()==p["source_sha256"]
+          b=b"".join(a[o[1]:o[1]+o[2]] if o[0]=="copy" else base64.b64decode(o[1]) for o in p["ops"])
+          assert hashlib.sha256(b).hexdigest()=="1bfafc44bd23495c6634904eeac5867afc8e627e05b8b007114fdf9ed47ba7bd"
+          Path("build/ShaplumKidsGames-1.7.1-Release-Signed.apk").write_bytes(b)
+          PY
+          echo '1bfafc44bd23495c6634904eeac5867afc8e627e05b8b007114fdf9ed47ba7bd  build/ShaplumKidsGames-1.7.1-Release-Signed.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs build/ShaplumKidsGames-1.7.1-Release-Signed.apk | tee build/certificate.txt
           grep -Fi 'efd3d1376421899afe8e08ee9cfdc8b5ca502bc9dd8c6ef33d733546f8fe5690' build/certificate.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/ShaplumKidsGames-1.7.0-Release-Signed.apk > build/badging.txt
-          grep -F "package: name='com.mhmmad.shaplumkidsgames' versionCode='8' versionName='1.7.0'" build/badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/ShaplumKidsGames-1.7.1-Release-Signed.apk > build/badging.txt
+          grep -F "package: name='com.mhmmad.shaplumkidsgames' versionCode='9' versionName='1.7.1'" build/badging.txt
           grep -F "com.mhmmad.shaplumkidsgames.MainActivity" build/badging.txt
           ! grep -F application-debuggable build/badging.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions build/ShaplumKidsGames-1.7.0-Release-Signed.apk > build/permissions.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions build/ShaplumKidsGames-1.7.1-Release-Signed.apk > build/permissions.txt
           ! grep -F android.permission.QUERY_ALL_PACKAGES build/permissions.txt
           grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' build/certificate.txt
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 build/ShaplumKidsGames-1.7.0-Release-Signed.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 build/ShaplumKidsGames-1.7.1-Release-Signed.apk
           ! grep -E 'android.permission.(ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)|com.google.android.gms.permission.AD_ID' build/permissions.txt
           python3 -c 'from pathlib import Path; b=Path("build/badging.txt").read_text(); p=Path("build/permissions.txt").read_text(); assert "application-debuggable" not in b; assert all(x not in p for x in ["android.permission.QUERY_ALL_PACKAGES","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","com.google.android.gms.permission.AD_ID"])'
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" build/apksigner.jar
@@ -110,8 +121,8 @@ jobs:
           pathlib.Path("build/crash-log.txt").write_text(crashes)
           assert "FATAL EXCEPTION" not in crashes and "Fatal signal" not in crashes, crashes
           checks += ["app remains foreground","no observed fatal crash"]
-          pathlib.Path("build/runtime-checks.json").write_text(json.dumps({"apk_sha256":"ac30a84efa4f954d368c20d00980759a8ef59e66c8d2fd569989f86556271aec","physical_device":False,"device":adb("shell","getprop","ro.product.model").decode().strip(),"android":adb("shell","getprop","ro.build.version.release").decode().strip(),"package":pkg,"tests":checks,"screenshots":[p.name for p in out.glob("*.png")]},indent=2))
-          print("PASS: exact signed Shaplum 1.7.0 navigation and six genuine screenshots")
+          pathlib.Path("build/runtime-checks.json").write_text(json.dumps({"apk_sha256":"1bfafc44bd23495c6634904eeac5867afc8e627e05b8b007114fdf9ed47ba7bd","physical_device":False,"device":adb("shell","getprop","ro.product.model").decode().strip(),"android":adb("shell","getprop","ro.build.version.release").decode().strip(),"package":pkg,"tests":checks,"screenshots":[p.name for p in out.glob("*.png")]},indent=2))
+          print("PASS: exact signed Shaplum 1.7.1 navigation and six genuine screenshots")
           PY
       - name: Enable Android emulator acceleration
         run: |
@@ -127,13 +138,26 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            adb install --no-streaming build/ShaplumKidsGames-1.7.0-Release-Signed.apk
+            adb install --no-streaming build/ShaplumKidsGames-1.7.1-Release-Signed.apk
             python3 build/capture.py
       - name: Retain verification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ShaplumKidsGames-1.7.0-Uptodown-evidence
+          name: ShaplumKidsGames-1.7.1-Uptodown-evidence
           path: build/
           if-no-files-found: error
           retention-days: 30
+      - name: Publish the verified original-key APK
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=shaplum-1.7.1-release
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Shaplum Kids Games 1.7.1 — Signed Release" --notes "Removes broad installed-app visibility inherited from the ad SDK. Original signing certificate verified. Unit tests, lint and Android 15 emulator navigation passed. Live Huawei ad delivery and physical-device QA remain unverified."
+          sha256sum build/ShaplumKidsGames-1.7.1-Release-Signed.apk > build/SHA256SUMS.txt
+          (cd build/screenshots && zip ../ShaplumKidsGames-1.7.1-Uptodown-Screenshots.zip [0-9][0-9]-*.png)
+          gh release upload "$tag" build/ShaplumKidsGames-1.7.1-Release-Signed.apk build/SHA256SUMS.txt build/ShaplumKidsGames-1.7.1-Uptodown-Screenshots.zip build/runtime-checks.json
