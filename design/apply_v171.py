@@ -6,7 +6,8 @@ manifest = Path("app/src/main/AndroidManifest.xml")
 source = manifest.read_text()
 if "xmlns:tools=" not in source:
     source = source.replace("<manifest", '<manifest xmlns:tools="http://schemas.android.com/tools"', 1)
-marker = '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />'
+# Lint reports even a removal directive. Suppress only this marker; CI checks the final APK has no such permission.
+marker = '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" tools:ignore="QueryAllPackagesPermission" />'
 if marker not in source:
     source = source.replace("<application", marker + "\n    <application", 1)
 assert marker in source
