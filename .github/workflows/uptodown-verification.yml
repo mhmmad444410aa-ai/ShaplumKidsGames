@@ -98,6 +98,9 @@ jobs:
                   tap_text("English (UK)")
                   tap_text("Continue")
                   tree=snap("home-check")
+              if any(n.get("text","")=="A world made for wonder" for n in tree.iter("node")):
+                  tap_text("Let’s play")
+                  tree=snap("home-check")
               assert any("Shaplum" in n.get("text","") for n in tree.iter("node")), "Home branding missing"
               return tree
           adb("shell","wm","size","1080x1920")
