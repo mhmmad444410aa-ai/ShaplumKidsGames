@@ -1,4 +1,4 @@
-name: Shaplum Kids Games 1.7.0 APK
+name: Shaplum Kids Games 1.7.1 APK
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - '.github/workflows/shaplum-android.yml'
       - 'design/apply_v16.py'
       - 'design/apply_v17.py'
+      - 'design/apply_v171.py'
       - 'design/ParentAds.kt'
       - 'ShaplumKidsGames_1.2.0_Overlay.zip'
       - 'ShaplumKidsGames_1.3.0_RealRedesign_Overlay.zip'
@@ -100,6 +101,9 @@ jobs:
       - name: Apply 1.7 guardian-area Petal Ads with child protection
         working-directory: ShaplumKidsGames
         run: python3 ../design/apply_v17.py
+      - name: Apply 1.7.1 installed-app visibility reduction
+        working-directory: ShaplumKidsGames
+        run: python3 ../design/apply_v171.py
       - name: Configure Java 17
         uses: actions/setup-java@v4
         with:
@@ -125,7 +129,7 @@ jobs:
       - name: Upload installable Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ShaplumKidsGames-1.7.0-Debug-APK
+          name: ShaplumKidsGames-1.7.1-Debug-APK
           path: ShaplumKidsGames/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -133,7 +137,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ShaplumKidsGames-1.7.0-Test-Reports
+          name: ShaplumKidsGames-1.7.1-Test-Reports
           path: |
             ShaplumKidsGames/app/build/reports/
             ShaplumKidsGames/app/build/test-results/
@@ -148,12 +152,14 @@ jobs:
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" "$RUNNER_TEMP/shaplum-signing-tools/"
           cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" "$RUNNER_TEMP/shaplum-signing-tools/"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | sed -n '1,3p'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/shaplum-signing-tools/badging.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/shaplum-signing-tools/permissions.txt"
+          python3 -c 'from pathlib import Path; import os; p=Path(os.environ["RUNNER_TEMP"])/"shaplum-signing-tools"; assert "android.permission.QUERY_ALL_PACKAGES" not in (p/"permissions.txt").read_text(); assert "application-debuggable" not in (p/"badging.txt").read_text()'
       - name: Upload unsigned Release and signing utilities
         if: github.event_name != 'workflow_dispatch' || !inputs.signed_release
         uses: actions/upload-artifact@v4
         with:
-          name: ShaplumKidsGames-1.7.0-Unsigned-Release
+          name: ShaplumKidsGames-1.7.1-Unsigned-Release
           path: |
             ShaplumKidsGames/app/build/outputs/apk/release/app-release-unsigned.apk
             ${{ runner.temp }}/shaplum-signing-tools/apksigner.jar
@@ -206,7 +212,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.signed_release
         uses: actions/upload-artifact@v4
         with:
-          name: ShaplumKidsGames-1.7.0-Signed-Release
+          name: ShaplumKidsGames-1.7.1-Signed-Release
           path: |
             ShaplumKidsGames/app/build/outputs/apk/release/app-release.apk
             ShaplumKidsGames/app/build/outputs/apk/release/certificate-sha256.txt
